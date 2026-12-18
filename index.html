@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>STARLIFE – Virtual 3D-Style Mobile Game</title>
+<style>
+  :root {
+    --bg-0: #0c0617;
+    --bg-1: #180b2e;
+    --bg-2: #261247;
+    --bg-3: #361963;
+    --pink: #ff2e93;
+    --pink-soft: rgba(255, 46, 147, 0.22);
+    --purple: #9d4edd;
+    --silver: #ece6fa;
+    --muted: #b3a5d4;
+    --gold: #ffd166;
+    --gem: #5ce1e6;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: radial-gradient(circle at 50% 0%, #321461 0%, var(--bg-0) 70%);
+    color: #fff;
+    min-height: 100dvh;
+    display: flex;
+    justify-content: center;
+  }
+  .phone {
+    width: 100%;
+    max-width: 440px;
+    min-height: 100dvh;
+    background: linear-gradient(180deg, rgba(22, 10, 43, 0.97), rgba(12, 6, 23, 0.99));
+    border-left: 1px solid rgba(236, 230, 250, 0.12);
+    border-right: 1px solid rgba(236, 230, 250, 0.12);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .hud {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(22, 10, 44, 0.96);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(255, 46, 147, 0.35);
+    padding: 9px 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .hud-left { display: flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; }
+  .pfp {
+    width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--pink), var(--purple));
+    border: 2px solid var(--silver);
+    display: grid; place-items: center; font-weight: 800; font-size: 14px;
+  }
+  .hud-info { font-size: 11px; line-height: 1.2; min-width: 0; }
+  .hud-name { font-weight: 700; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 105px; }
+  .xp-track { width: 92px; height: 5px; border-radius: 99px; background: #3c2069; overflow: hidden; margin-top: 3px; }
+  .xp-fill { height: 100%; background: linear-gradient(90deg, var(--pink), #ff79ba); }
+  .hud-right { display: flex; align-items: center; gap: 5px; }
+  .chip {
+    background: var(--bg-2); border: 1px solid rgba(236, 230, 250, 0.16);
+    border-radius: 999px; padding: 4px 7px; font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; gap: 3px; white-space: nowrap;
+  }
+  .chip.coins { color: var(--gold); }
+  .chip.gems { color: var(--gem); }
+  .icon-btn {
+    background: var(--bg-2); border: 1px solid rgba(236, 230, 250, 0.18);
+    color: var(--silver); border-radius: 10px; width: 32px; height: 32px;
+    display: grid; place-items: center; cursor: pointer; font-size: 14px;
+  }
+  .content { flex: 1; padding: 12px; padding-bottom: 84px; overflow-y: auto; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .section-title { margin: 0; font-size: 16px; font-weight: 800; }
+  .sub { font-size: 12px; color: var(--muted); margin: 2px 0 0; }
+  .stage {
+    position: relative; border-radius: 18px; padding: 14px; margin-bottom: 12px;
+    background:
+      radial-gradient(circle at 50% 20%, rgba(255, 46, 147, 0.22), transparent 60%),
+      linear-gradient(180deg, #2d1457 0%, #140829 100%);
+    border: 1px solid rgba(236, 230, 250, 0.2);
+    display: flex; flex-direction: column; align-items: center; overflow: hidden;
+  }
+  .city-bg {
+    position: absolute; inset: 0; opacity: 0.22; pointer-events: none;
+    background:
+      linear-gradient(to top, #ff2e93 2px, transparent 2px) 0 85% / 100% 100% no-repeat,
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.14) 0 18px, transparent 18px 28px);
+  }
+  .avatar-wrap {
+    width: 145px; height: 205px; position: relative; z-index: 2;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    touch-action: none; cursor: grab; user-select: none; transition: transform 0.12s ease-out;
+  }
+  .avatar-wrap:active { cursor: grabbing; }
+  .av-head {
+    width: 56px; height: 64px; border-radius: 26px 26px 22px 22px;
+    position: relative; z-index: 4; box-shadow: inset 0 -6px 10px rgba(0,0,0,0.22);
+  }
+  .av-hair {
+    position: absolute; top: -7px; left: -5px; right: -5px; height: 34px;
+    border-radius: 26px 26px 12px 12px; z-index: 5;
+  }
+  .av-hair.long { height: 76px; border-radius: 24px 24px 16px 16px; z-index: 2; }
+  .av-eyes {
+    position: absolute; top: 28px; left: 11px; right: 11px;
+    display: flex; justify-content: space-between; z-index: 6;
+  }
+  .av-eye { width: 10px; height: 10px; border-radius: 50%; position: relative; }
+  .av-eye::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 3px; height: 3px;
+    border-radius: 50%; background: #fff;
+  }
+  .av-mouth {
+    position: absolute; bottom: 11px; left: 50%; transform: translateX(-50%);
+    width: 14px; height: 6px; border-bottom: 2.5px solid #7a2841; border-radius: 0 0 10px 10px;
+  }
+  .av-mouth.cool { width: 12px; height: 2px; border: 0; background: #7a2841; }
+  .av-torso {
+    width: 76px; height: 58px; border-radius: 16px 16px 10px 10px;
+    margin-top: -3px; z-index: 3; display: grid; place-items: center; text-align: center; padding: 3px;
+    font-size: 10px; font-weight: 800; line-height: 1.15;
+    border: 1px solid rgba(255,255,255,0.28); text-shadow: 0 1px 3px rgba(0,0,0,0.75);
+  }
+  .av-legs {
+    width: 66px; height: 66px; border-radius: 8px 8px 14px 14px;
+    margin-top: 2px; z-index: 2; display: grid; place-items: center; text-align: center; padding: 3px;
+    font-size: 10px; font-weight: 800; line-height: 1.15;
+    border: 1px solid rgba(255,255,255,0.24); text-shadow: 0 1px 3px rgba(0,0,0,0.75);
+  }
+  .av-shoes {
+    width: 80px; height: 18px; border-radius: 10px; margin-top: 2px;
+    display: grid; place-items: center; font-size: 9px; font-weight: 800;
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .card {
+    background: var(--bg-2); border: 1px solid rgba(236, 230, 250, 0.14);
+    border-radius: 14px; padding: 11px; margin-bottom: 9px;
+  }
+  .tile {
+    background: linear-gradient(155deg, var(--bg-3), var(--bg-1));
+    border: 1px solid rgba(255, 46, 147, 0.28);
+    border-radius: 14px; padding: 11px 8px; text-align: center; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    min-height: 76px; justify-content: center;
+  }
+  .tile:active { transform: scale(0.97); }
+  .tile .ico { font-size: 20px; }
+  .tile .lbl { font-size: 12px; font-weight: 700; color: var(--silver); }
+  .btn {
+    border: 0; border-radius: 12px; padding: 10px 12px; min-height: 42px;
+    font-weight: 700; font-size: 12px; color: #fff; cursor: pointer;
+    background: linear-gradient(135deg, var(--pink), var(--purple));
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn.sec { background: var(--bg-3); color: var(--silver); border: 1px solid rgba(236, 230, 250, 0.2); }
+  .btn.sm { min-height: 35px; padding: 6px 10px; font-size: 11px; border-radius: 10px; }
+  .row { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+  .pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; }
+  .pill-btn {
+    background: var(--bg-2); color: var(--muted); border: 1px solid rgba(236,230,250,0.14);
+    border-radius: 999px; padding: 6px 11px; font-size: 11px; font-weight: 700;
+    white-space: nowrap; cursor: pointer;
+  }
+  .pill-btn.active { background: var(--pink-soft); color: #fff; border-color: var(--pink); }
+  label { display: block; font-size: 11px; color: var(--silver); margin: 8px 0 3px; font-weight: 600; }
+  input[type="text"], input[type="range"], select {
+    width: 100%; border-radius: 10px; border: 1px solid rgba(236,230,250,0.2);
+    background: var(--bg-0); color: #fff; padding: 8px 10px; font-size: 12px;
+  }
+  input[type="range"] { padding: 4px 0; accent-color: var(--pink); }
+  .list-item {
+    background: var(--bg-2); border: 1px solid rgba(236,230,250,0.12);
+    border-radius: 13px; padding: 10px; margin-bottom: 8px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .swatch { width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.28); }
+  .room-box {
+    position: relative; height: 210px; border-radius: 16px;
+    border: 1px solid rgba(236,230,250,0.22); overflow: hidden; margin-bottom: 10px; touch-action: none;
+  }
+  .room-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 42%; border-top: 1px solid rgba(255,255,255,0.2); }
+  .furn-obj {
+    position: absolute; padding: 6px 9px; border-radius: 10px; font-size: 11px; font-weight: 800;
+    color: #fff; cursor: grab; border: 1px solid rgba(255,255,255,0.35);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.45); user-select: none;
+  }
+  .furn-obj.selected { outline: 2px solid var(--pink); }
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 440px; z-index: 20;
+    background: rgba(18, 8, 36, 0.98); border-top: 1px solid rgba(236,230,250,0.14);
+    display: grid; grid-template-columns: repeat(5, 1fr); padding: 5px 4px;
+  }
+  .nav-tab {
+    background: none; border: 0; color: var(--muted); font-size: 10px; font-weight: 700;
+    padding: 6px 2px; border-radius: 10px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  .nav-tab.active { background: var(--pink-soft); color: #fff; }
+  .nav-tab span:first-child { font-size: 15px; }
+  .toast {
+    position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%);
+    background: #2b1254; border: 1px solid var(--pink); color: #fff;
+    padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    z-index: 40; display: none; max-width: 90%; text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <header class="hud" id="hud"></header>
+  <main class="content" id="content"></main>
+  <div class="toast" id="toast"></div>
+  <nav class="bottom-nav" id="bottomNav"></nav>
+</div>
+
+<script>
+const KEY = "STARLIFE_GITHUB_V1";
+
+const SHOP_ITEMS = [
+  { id: "t1", name: "Neon Crop Hoodie", cat: "Oberteile", style: "Streetwear", price: 350, cur: "coins", color: "#ff2e93" },
+  { id: "t2", name: "Luxe Satin Top", cat: "Oberteile", style: "Luxury", price: 650, cur: "coins", color: "#d8b4fe" },
+  { id: "t3", name: "Y2K Star Tee", cat: "Oberteile", style: "Y2K", price: 20, cur: "gems", color: "#5ce1e6" },
+  { id: "t4", name: "Velvet Party Top", cat: "Oberteile", style: "Party", price: 480, cur: "coins", color: "#9d4edd" },
+  { id: "b1", name: "Shadow Cargo Pants", cat: "Hosen", style: "Streetwear", price: 450, cur: "coins", color: "#3b3054" },
+  { id: "b2", name: "Vintage Denim", cat: "Hosen", style: "Vintage", price: 420, cur: "coins", color: "#4361ee" },
+  { id: "b3", name: "Glam Mini Skirt", cat: "Hosen", style: "Elegant", price: 25, cur: "gems", color: "#f72585" },
+  { id: "s1", name: "Cyber Sneaker", cat: "Schuhe", style: "Streetwear", price: 300, cur: "coins", color: "#ff5ca8" },
+  { id: "s2", name: "Silver Platform Boots", cat: "Schuhe", style: "Luxury", price: 18, cur: "gems", color: "#e2e8f0" },
+  { id: "s3", name: "Sport Runner", cat: "Schuhe", style: "Sport", price: 280, cur: "coins", color: "#2ec4b6" }
+];
+
+const FURNITURE_CATALOG = [
+  { id: "f_bed", name: "Luxe Bett", price: 500, cur: "coins", color: "#9d4edd", x: 18, y: 88, rot: 0 },
+  { id: "f_sofa", name: "Pink Sofa", price: 400, cur: "coins", color: "#ff2e93", x: 145, y: 112, rot: 0 },
+  { id: "f_lamp", name: "Neon Lampe", price: 15, cur: "gems", color: "#5ce1e6", x: 255, y: 74, rot: 0 },
+  { id: "f_plant", name: "Zimmerpflanze", price: 220, cur: "coins", color: "#2ec4b6", x: 95, y: 148, rot: 0 }
+];
+
+const DEFAULT_DATA = {
+  screen: "home",
+  username: "LeonardoM",
+  level: 20,
+  xp: 55,
+  coins: 1145,
+  gems: 50,
+  avatar: {
+    gender: "weiblich",
+    skin: "#f2c3a2",
+    hairColor: "#5c2f22",
+    hairStyle: "long",
+    eyeColor: "#4ea8de",
+    expression: "smile",
+    height: 1.0,
+    muscle: 0.2,
+    topId: "t1",
+    bottomId: "b1",
+    shoeId: "s1"
+  },
+  ownedIds: ["t1", "b1", "s1"],
+  cartIds: [],
+  outfits: [
+    { name: "Look 1 – Street", topId: "t1", bottomId: "b1", shoeId: "s1", fav: true },
+    { name: "Look 2 – City Night", topId: "t2", bottomId: "b2", shoeId: "s1", fav: false }
+  ],
+  room: {
+    wallColor: "#241042",
+    floorColor: "#3b2363",
+    lightAlpha: 0.2,
+    placed: [
+      { uid: "p1", itemId: "f_bed", x: 20, y: 92, rot: 0 },
+      { uid: "p2", itemId: "f_sofa", x: 155, y: 118, rot: 0 }
+    ]
+  },
+  friends: [
+    { name: "LunaX", status: "Online", msg: "Heyy! Lust später ins Studio?" },
+    { name: "NoahR", status: "Ingame", msg: "Neues Event läuft gerade!" },
+    { name: "MiaStar", status: "Offline", msg: "Dein Outfit sieht super aus!" }
+  ],
+  bio: "Fashion, Musik & gute Vibes in STARLIFE."
+};
+
+let db = loadDb();
+let buying = false;
+let avatarRot = 0;
+let shopCat = "Alle";
+let shopSearch = "";
+let selectedFurnUid = null;
+let quizIndex = 0;
+
+const QUIZ = [
+  { q: "Welcher Stil passt zu Hoodies & Cargo-Hosen?", opts: ["Streetwear", "Barock", "Tauchsport"], ans: 0 },
+  { q: "Welche zwei Währungen gibt es in STARLIFE?", opts: ["Gold & Holz", "Münzen & Diamanten", "Sterne & Taler"], ans: 1 },
+  { q: "Wo speicherst du deine fertigen Looks?", opts: ["Kleiderschrank", "Einstellungen", "Fehlermeldungen"], ans: 0 }
+];
+
+function loadDb() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return structuredClone(DEFAULT_DATA);
+    const parsed = JSON.parse(raw);
+    return {
+      ...structuredClone(DEFAULT_DATA),
+      ...parsed,
+      avatar: { ...DEFAULT_DATA.avatar, ...(parsed.avatar || {}) },
+      room: { ...DEFAULT_DATA.room, ...(parsed.room || {}) }
+    };
+  } catch {
+    return structuredClone(DEFAULT_DATA);
+  }
+}
+
+function saveDb() { localStorage.setItem(KEY, JSON.stringify(db)); }
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => (el.style.display = "none"), 2100);
+}
+
+function addXpCoins(coins, gems, xp) {
+  db.coins += coins;
+  db.gems += gems;
+  db.xp += xp;
+  while (db.xp >= 100) {
+    db.xp -= 100;
+    db.level += 1;
+    db.coins += 250;
+    toast(`Level Up! Jetzt Level ${db.level} (+250 Münzen)`);
+  }
+  saveDb();
+  renderAll();
+}
+
+function go(screen) { db.screen = screen; saveDb(); renderAll(); }
+
+function esc(str) {
+  return String(str).replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+function renderHud() {
+  document.getElementById("hud").innerHTML = `
+    <div class="hud-left" onclick="go('profile')">
+      <div class="pfp">${esc((db.username || "S")[0].toUpperCase())}</div>
+      <div class="hud-info">
+        <div class="hud-name">${esc(db.username)}</div>
+        <div>Lv. ${db.level}</div>
+        <div class="xp-track"><div class="xp-fill" style="width:${db.xp}%"></div></div>
+      </div>
+    </div>
+    <div class="hud-right">
+      <div class="chip coins">🪙 ${db.coins.toLocaleString("de-DE")}</div>
+      <div class="chip gems">💎 ${db.gems.toLocaleString("de-DE")}</div>
+      <button class="icon-btn" title="Einstellungen" onclick="go('settings')">⚙</button>
+    </div>
+  `;
+}
+
+function renderAvatarStage(caption = "Wischen zum Drehen", studioBg = false) {
+  const top = SHOP_ITEMS.find(i => i.id === db.avatar.topId);
+  const bot = SHOP_ITEMS.find(i => i.id === db.avatar.bottomId);
+  const shoe = SHOP_ITEMS.find(i => i.id === db.avatar.shoeId);
+  const torsoW = Math.round(76 + db.avatar.muscle * 14);
+  return `
+    <div class="stage" style="${studioBg ? "background:linear-gradient(180deg,#3d1a70,#120724)" : ""}">
+      ${studioBg ? "" : `<div class="city-bg"></div>`}
+      <div class="avatar-wrap" id="avDrag" style="transform: scale(${db.avatar.height}) rotateY(${avatarRot}deg);">
+        <div class="av-hair ${db.avatar.hairStyle === "long" ? "long" : ""}" style="background:${db.avatar.hairColor};"></div>
+        <div class="av-head" style="background:${db.avatar.skin};">
+          <div class="av-eyes">
+            <div class="av-eye" style="background:${db.avatar.eyeColor};"></div>
+            <div class="av-eye" style="background:${db.avatar.eyeColor};"></div>
+          </div>
+          <div class="av-mouth ${db.avatar.expression === "cool" ? "cool" : ""}"></div>
+        </div>
+        <div class="av-torso" style="width:${torsoW}px;background:${top ? top.color : db.avatar.skin};">${top ? esc(top.name) : "Basis-Top"}</div>
+        <div class="av-legs" style="background:${bot ? bot.color : "#4d3f75"};">${bot ? esc(bot.name) : "Basis-Hose"}</div>
+        <div class="av-shoes" style="background:${shoe ? shoe.color : "#222"};color:${shoe?.color === "#e2e8f0" ? "#111" : "#fff"};">${shoe ? esc(shoe.name) : "Schuhe"}</div>
+      </div>
+      <div class="sub" style="position:relative;z-index:2;margin-top:6px;">${esc(caption)} · ${db.avatar.gender}</div>
+    </div>
+  `;
+}
+
+function attachAvatarDrag() {
+  const el = document.getElementById("avDrag");
+  if (!el) return;
+  let dragging = false, startX = 0;
+  el.onpointerdown = e => { dragging = true; startX = e.clientX; el.setPointerCapture(e.pointerId); };
+  el.onpointermove = e => {
+    if (!dragging) return;
+    const dx = e.clientX - startX;
+    startX = e.clientX;
+    avatarRot = (avatarRot + dx * 1.1) % 360;
+    el.style.transform = `scale(${db.avatar.height}) rotateY(${avatarRot}deg)`;
+  };
+  el.onpointerup = () => { dragging = false; };
+}
+
+function renderContent() {
+  const c = document.getElementById("content");
+  const s = db.screen;
+
+  if (s === "home") {
+    c.innerHTML = `
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">STARLIFE</h2>
+          <p class="sub">Deine virtuelle Welt · Hauptmenü</p>
+        </div>
+        <button class="btn sec sm" onclick="addXpCoins(100,2,25)">+100 🪙</button>
+      </div>
+      ${renderAvatarStage("Ziehen zum Drehen")}
+      <div class="grid-3">
+        <div class="tile" onclick="go('avatar')"><div class="ico">🧑🏽‍🎤</div><div class="lbl">Avatar</div></div>
+        <div class="tile" onclick="go('shop')"><div class="ico">🛍️</div><div class="lbl">Shop</div></div>
+        <div class="tile" onclick="go('wardrobe')"><div class="ico">👗</div><div class="lbl">Schrank</div></div>
+        <div class="tile" onclick="go('room')"><div class="ico">🛋️</div><div class="lbl">Zimmer</div></div>
+        <div class="tile" onclick="go('friends')"><div class="ico">👥</div><div class="lbl">Freunde</div></div>
+        <div class="tile" onclick="go('chat')"><div class="ico">💬</div><div class="lbl">Nachrichten</div></div>
+        <div class="tile" onclick="go('studio')"><div class="ico">🎬</div><div class="lbl">Studio</div></div>
+        <div class="tile" onclick="go('events')"><div class="ico">✨</div><div class="lbl">Events</div></div>
+        <div class="tile" onclick="go('games')"><div class="ico">🎮</div><div class="lbl">Minispiele</div></div>
+      </div>
+    `;
+    attachAvatarDrag();
+    return;
+  }
+
+  if (s === "avatar") {
+    c.innerHTML = `
+      <div class="section-head">
+        <h2 class="section-title">Charakter-Editor</h2>
+        <button class="btn sec sm" onclick="go('home')">← Home</button>
+      </div>
+      ${renderAvatarStage("Vorschau · Drehen per Finger")}
+      <div class="card">
+        <label>Basis-Typ</label>
+        <select onchange="db.avatar.gender=this.value;saveDb();renderContent();attachAvatarDrag();">
+          <option value="weiblich" ${db.avatar.gender==="weiblich"?"selected":""}>Weiblich</option>
+          <option value="männlich" ${db.avatar.gender==="männlich"?"selected":""}>Männlich</option>
+          <option value="divers" ${db.avatar.gender==="divers"?"selected":""}>Neutral / Offen</option>
+        </select>
+        <label>Benutzername</label>
+        <input type="text" value="${esc(db.username)}" onchange="db.username=this.value.trim()||'StarPlayer';saveDb();renderHud();" />
+        <label>Größe (${Math.round(155 + (db.avatar.height - 0.9) * 140)} cm)</label>
+        <input type="range" min="0.90" max="1.10" step="0.02" value="${db.avatar.height}" oninput="db.avatar.height=parseFloat(this.value);saveDb();renderContent();attachAvatarDrag();" />
+        <label>Statur / Muskeltonus (${Math.round(db.avatar.muscle * 100)}%)</label>
+        <input type="range" min="0" max="1" step="0.05" value="${db.avatar.muscle}" oninput="db.avatar.muscle=parseFloat(this.value);saveDb();renderContent();attachAvatarDrag();" />
+        <label>Frisurlänge</label>
+        <div class="row">
+          <button class="btn sec sm" onclick="db.avatar.hairStyle='short';saveDb();renderContent();attachAvatarDrag();">Kurz</button>
+          <button class="btn sec sm" onclick="db.avatar.hairStyle='long';saveDb();renderContent();attachAvatarDrag();">Lang</button>
+        </div>
+        <label>Haarfarbe</label>
+        <div class="row">
+          ${["#5c2f22","#181422","#f4d35e","#ff2e93","#4ea8de","#c77dff"].map(col =>
+            `<button class="btn sec sm" style="background:${col};color:#fff;text-shadow:0 1px 2px #000" onclick="db.avatar.hairColor='${col}';saveDb();renderContent();attachAvatarDrag();">●</button>`
+          ).join("")}
+        </div>
+        <label>Gesichtsausdruck</label>
+        <div class="row">
+          <button class="btn sec sm" onclick="db.avatar.expression='smile';saveDb();renderContent();attachAvatarDrag();">Lächeln</button>
+          <button class="btn sec sm" onclick="db.avatar.expression='cool';saveDb();renderContent();attachAvatarDrag();">Cool</button>
+        </div>
+      </div>
+    `;
+    attachAvatarDrag();
+    return;
+  }
+
+  if (s === "shop") {
+    const cats = ["Alle", "Oberteile", "Hosen", "Schuhe"];
+    const filtered = SHOP_ITEMS.filter(it =>
+      (shopCat === "Alle" || it.cat === shopCat) &&
+      (!shopSearch || it.name.toLowerCase().includes(shopSearch.toLowerCase()) || it.style.toLowerCase().includes(shopSearch.toLowerCase()))
+    );
+    c.innerHTML = `
+      <div class="section-head">
+        <h2 class="section-title">Fashion-Shop</h2>
+        <button class="btn sm" onclick="go('cart')">Warenkorb (${db.cartIds.length})</button>
+      </div>
+      ${renderAvatarStage("Tippen zum Anprobieren")}
+      <input type="text" placeholder="Suche nach Name oder Stil..." value="${esc(shopSearch)}" oninput="shopSearch=this.value;renderContent();attachAvatarDrag();" style="margin-bottom:8px;" />
+      <div class="pills">
+        ${cats.map(cat => `<button class="pill-btn ${shopCat===cat?"active":""}" onclick="shopCat='${cat}';renderContent();attachAvatarDrag();">${cat}</button>`).join("")}
+      </div>
+      ${filtered.map(it => {
+        const owned = db.ownedIds.includes(it.id);
+        const inCart = db.cartIds.includes(it.id);
+        const priceTxt = it.cur === "coins" ? `🪙 ${it.price}` : `💎 ${it.price}`;
+        return `
+          <div class="list-item" onclick="tryItem('${it.id}')">
+            <div class="row" style="flex:1;min-width:0;">
+              <div class="swatch" style="background:${it.color}"></div>
+              <div>
+                <div style="font-weight:700;font-size:13px;">${esc(it.name)}</div>
+                <div class="sub">${it.cat} · ${it.style} · ${priceTxt}</div>
+              </div>
+            </div>
+            ${owned
+              ? `<button class="btn sec sm" onclick="event.stopPropagation();equipItem('${it.id}')">Anziehen</button>`
+              : `<button class="btn sm" onclick="event.stopPropagation();addToCart('${it.id}')">${inCart ? "Im Korb" : "+ Korb"}</button>`
+            }
+          </div>
+        `;
+      }).join("")}
+    `;
+    attachAvatarDrag();
+    return;
+  }
+
+  if (s === "cart") {
+    const items = db.cartIds.map(id => SHOP_ITEMS.find(i => i.id === id)).filter(Boolean);
+    const sumCoins = items.filter(i => i.cur === "coins").reduce((a, b) => a + b.price, 0);
+    const sumGems = items.filter(i => i.cur === "gems").reduce((a, b) => a + b.price, 0);
+    c.innerHTML = `
+      <div class="section-head">
+        <h2 class="section-title">Warenkorb</h2>
+        <button class="btn sec sm" onclick="go('shop')">← Shop</button>
+      </div>
+      <div class="card">
+        <div><strong>Gesamtpreis:</strong> 🪙 ${sumCoins} · 💎 ${sumGems}</div>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn" ${items.length===0?"disabled":""} onclick="checkoutCart(${sumCoins},${sumGems})">Kauf bestätigen</button>
+          <button class="btn sec" onclick="db.cartIds=[];saveDb();renderAll();">Leeren</button>
+        </div>
+      </div>
+      ${items.length === 0 ? `<p class="sub">Noch keine Artikel im Warenkorb.</p>` : items.map((it, idx) => `
+        <div class="list-item">
+          <div><strong>${esc(it.name)}</strong><div class="sub">${it.cur==="coins"?"🪙 "+it.price:"💎 "+it.price}</div></div>
+          <button class="btn sec sm" onclick="db.cartIds.splice(${idx},1);saveDb();renderAll();">Entfernen</button>
+        </div>
+      `).join("")}
+    `;
+    return;
+  }
+
+  if (s === "wardrobe") {
+    const ownedItems = SHOP_ITEMS.filter(i => db.ownedIds.includes(i.id));
+    c.innerHTML = `
+      <div class="section-head">
+        <h2 class="section-title">Mein Kleiderschrank</h2>
+        <button class="btn sm" onclick="saveOutfit()">+ Outfit sichern</button>
+      </div>
+      ${renderAvatarStage("Aktueller Look")}
+      <div class="card">
+        <div style="font-weight:700;font-size:13px;margin-bottom:6px;">Gespeicherte Outfits (${db.outfits.length})</div>
+        ${db.outfits.map((o, idx) => `
+          <div class="list-item" style="margin-bottom:6px;">
+            <div><strong>${esc(o.name)}</strong> ${o.fav?"★":""}</div>
+            <div class="row">
+              <button class="btn sm" onclick="applyOutfit(${idx})">Anziehen</button>
+              <button class="btn sec sm" onclick="deleteOutfit(${idx})">✕</button>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+      <div style="font-weight:700;font-size:13px;margin-bottom:6px;">Besitz (${ownedItems.length} Teile)</div>
+      ${ownedItems.map(it => `
+        <div class="list-item">
+          <div><strong>${esc(it.name)}</strong> <span class="sub">· ${it.cat}</span></div>
+          <button class="btn sec sm" onclick="equipItem('${it.id}')">Anziehen</button>
+        </div>
+      `).join("")}
+    `;
+    attachAvatarDrag();
+    return;
+  }
+
+  if (s === "room") {
+    c.innerHTML = `
+      <div class="section-head">
+        <h2 class="section-title">Mein Zimmer</h2>
+        <button class="btn sec sm" onclick="go('home')">← Home</button>
+      </div>
+      <div class="room-box" id="roomStage" style="background:${db.room.wallColor};">
+        <div class="room-floor" style="background:${db.room.floorColor};"></div>
+        <div style="position:absolute;inset:0;background:rgba(255,215,255,${db.room.lightAlpha});pointer-events:none;"></div>
+        ${db.room.placed.map(p => {
+          const def = FURNITURE_CATALOG.find(f => f.id === p.itemId);
+          if (!def) return "";
+          return `
+            <div class="furn-obj ${selectedFurnUid===p.uid?"selected":""}" data-uid="${p.uid}"
+              style="left:${p.x}px;top:${p.y}px;background:${def.color};transform:rotate(${p.rot}deg);">
+              ${esc(def.name)}
+            </div>
+          `;
+        }).join("")}
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <span class="sub">Möbel antippen & ziehen:</span>
+          <div class="row">
+            <button class="btn sec sm" onclick="rotateSelectedFurn()">↻ Drehen</button>
+            <button class="btn sec sm" onclick="removeSelectedFurn()">Entfernen</button>
+          </div>
+        </div>
+        <label>Wandfarbe</label>
+        <div class="row">
+          ${["#241042","#3b1348","#13294b","#1b1b2f"].map(col =>
+            `<button class="btn sec sm" style="background:${col}" onclick="db.room.wallColor='${col}';saveDb();renderContent();attachRoomDrag();">●</button>`
+          ).join("")}
+        </div>
+        <label>Lichtstimmung</label>
+        <input type="range" min="0" max="0.45" step="0.05" value="${db.room.lightAlpha}" oninput="db.room.lightAlpha=parseFloat(this.value);saveDb();renderContent();attachRoomDrag();" />
+      </div>
+      <div style="font-weight:700;font-size:13px;margin-bottom:6px;">Möbel-Katalog</div>
+      ${FURNITURE_CATALOG.map(f => `
+        <div class="list-item">
+          <div><strong>${esc(f.name)}</strong> <span class="sub">· ${f.cur==="coins"?"🪙 "+f.price:"💎 "+f.price}</span></div>
+          <button class="btn sm" onclick="buyAndPlaceFurn('${f.id}')">Kaufen & Stellen</button>
+        </div>
+      `).join("")}
+    `;
+    attachRoomDrag();
+    return;
+  }
+
+  if (s === "friends" || s === "chat") {
+    c.innerHTML = `
+      <div class="section-head">
+        <h2 class="section-title">${s === "friends" ? "Freunde" : "Nachrichten"}</h2>
+        <button class="btn sec sm" onclick="go('${s==="friends"?"chat":"friends"}')">${s==="friends"?"Zu Chats":"Zu Freunden"}</button>
+      </div>
+      ${db.friends.map((fr, i) => `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${esc(fr.name)}</strong>
+            <span class="sub">${esc(fr.status)}</span>
+          </div>
+          <p class="sub" style="margin-top:6px;">„${esc(fr.msg)}“</p>
+          <div class="row" style="margin-top:8px;">
+            <button class="btn sec sm" onclick="sendSimReply(${i})">Antwort senden</button>
+          </div>
+        </div>
+      `).join("")}
+    `;
+    return;
+  }
+
+  if (s === "studio") {
+    c.innerHTML = `
+      <div class="section-head">
+        <h2 class="section-title">Movie Studio</h2>
+        <button class="btn sm" onclick="addXpCoins(80,2,20);toast('Szene gespeichert! +80 Münzen')">Foto sichern</button>
+      </div>
+      ${renderAvatarStage("Studio-Szene", true)}
+      <div class="card">
+        <div style="font-weight:700;font-size:13px;">Ausdruck & Pose</div>
+        <div class="row" style="margin-top:8px;">
+          <button class="btn sec sm" onclick="db.avatar.expression='smile';saveDb();renderContent();attachAvatarDrag();">Fröhlich</button>
+          <button class="btn sec sm" onclick="db.avatar.expression='cool';saveDb();renderContent();attachAvatarDrag();">Star-Pose</button>
+          <button class="btn sec sm" onclick="avatarRot=(avatarRot+45)%360;renderContent();attachAvatarDrag();">45° Drehen</button>
+        </div>
+      </div>
+    `;
+    attachAvatarDrag();
+    return;
+  }
+
+  if (s === "events") {
+    c.innerHTML = `
+      <div class="section-head">
+        <h2 class="section-title">Events</h2>
+        <button class="btn sec sm" onclick="go('home')">← Home</button>
+      </div>
+      <div class="card">
+        <h3>Fashion Week – City Glam</h3>
+        <p class="sub">Präsentiere deinen Look und sichere dir Münzen & XP.</p>
+        <button class="btn sm" style="margin-top:8px;" onclick="addXpCoins(180,4,35);toast('Event abgeschlossen!')">Teilnehmen (+180 🪙)</button>
+      </div>
+      <div class="card">
+        <h3>Winter & Neon Kollektion</h3>
+        <p class="sub">Saisonale Styles im Fashion-Shop entdecken.</p>
+        <button class="btn sec sm" style="margin-top:8px;" onclick="go('shop')">Zum Shop</button>
+      </div>
+    `;
+    return;
+  }
+
+  if (s === "games") {
+    const q = QUIZ[quizIndex % QUIZ.length];
+    c.innerHTML = `
+      <div class="section-head">
+        <h2 class="section-title">Minispiele · Fashion Quiz</h2>
+        <button class="btn sec sm" onclick="go('home')">← Home</button>
+      </div>
+      <div class="card">
+        <div style="font-weight:700;font-size:13px;margin-bottom:8px;">${esc(q.q)}</div>
+        <div class="row">
+          ${q.opts.map((opt, idx) => `<button class="btn sec sm" onclick="answerQuiz(${idx === q.ans})">${esc(opt)}</button>`).join("")}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (s === "profile") {
+    c.innerHTML = `
+      <div class="section-head">
+        <h2 class="section-title">Mein Profil</h2>
+        <button class="btn sec sm" onclick="go('avatar')">Bearbeiten</button>
+      </div>
+      ${renderAvatarStage("Profil-Ansicht")}
+      <div class="card">
+        <div><strong>${esc(db.username)}</strong> · Level ${db.level}</div>
+        <p class="sub" style="margin-top:4px;">${esc(db.bio)}</p>
+        <div class="grid-3" style="margin-top:10px;">
+          <div class="tile"><div class="lbl">${db.ownedIds.length}</div><div class="sub">Items</div></div>
+          <div class="tile"><div class="lbl">${db.outfits.length}</div><div class="sub">Outfits</div></div>
+          <div class="tile"><div class="lbl">${db.friends.length}</div><div class="sub">Freunde</div></div>
+        </div>
+      </div>
+    `;
+    attachAvatarDrag();
+    return;
+  }
+
+  if (s === "settings") {
+    c.innerHTML = `
+      <div class="section-head">
+        <h2 class="section-title">Einstellungen</h2>
+        <button class="btn sec sm" onclick="go('home')">← Home</button>
+      </div>
+      <div class="card">
+        <div style="font-weight:700;font-size:13px;">Lokaler Spielstand</div>
+        <p class="sub">Fortschritte werden im Browser gespeichert.</p>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn sec sm" onclick="saveDb();toast('Gespeichert!')">Jetzt speichern</button>
+          <button class="btn sec sm" onclick="resetSave()">Spielstand zurücksetzen</button>
+        </div>
+      </div>
+    `;
+  }
+}
+
+function tryItem(id) {
+  const it = SHOP_ITEMS.find(i => i.id === id);
+  if (!it) return;
+  if (it.cat === "Oberteile") db.avatar.topId = id;
+  if (it.cat === "Hosen") db.avatar.bottomId = id;
+  if (it.cat === "Schuhe") db.avatar.shoeId = id;
+  renderContent();
+  attachAvatarDrag();
+  toast(`Anprobe: ${it.name}`);
+}
+
+function equipItem(id) { tryItem(id); saveDb(); }
+
+function addToCart(id) {
+  if (db.ownedIds.includes(id)) return toast("Bereits im Kleiderschrank!");
+  if (!db.cartIds.includes(id)) {
+    db.cartIds.push(id);
+    saveDb();
+    renderHud();
+    renderContent();
+    attachAvatarDrag();
+    toast("In den Warenkorb gelegt");
+  }
+}
+
+function checkoutCart(costCoins, costGems) {
+  if (buying) return;
+  buying = true;
+  try {
+    if (db.coins < costCoins || db.gems < costGems) return toast("Nicht genügend Münzen oder Diamanten!");
+    db.coins -= costCoins;
+    db.gems -= costGems;
+    for (const id of db.cartIds) if (!db.ownedIds.includes(id)) db.ownedIds.push(id);
+    db.cartIds = [];
+    saveDb();
+    renderAll();
+    toast("Kauf erfolgreich!");
+  } finally { buying = false; }
+}
+
+function saveOutfit() {
+  db.outfits.unshift({ name: `Outfit ${db.outfits.length + 1}`, topId: db.avatar.topId, bottomId: db.avatar.bottomId, shoeId: db.avatar.shoeId, fav: false });
+  saveDb();
+  renderContent();
+  attachAvatarDrag();
+  toast("Outfit gespeichert!");
+}
+
+function applyOutfit(idx) {
+  const o = db.outfits[idx];
+  if (!o) return;
+  db.avatar.topId = o.topId;
+  db.avatar.bottomId = o.bottomId;
+  db.avatar.shoeId = o.shoeId;
+  saveDb();
+  renderContent();
+  attachAvatarDrag();
+  toast(`${o.name} angezogen`);
+}
+
+function deleteOutfit(idx) { db.outfits.splice(idx, 1); saveDb(); renderContent(); attachAvatarDrag(); }
+
+function buyAndPlaceFurn(itemId) {
+  const def = FURNITURE_CATALOG.find(f => f.id === itemId);
+  if (!def) return;
+  if (def.cur === "coins") {
+    if (db.coins < def.price) return toast("Zu wenig Münzen!");
+    db.coins -= def.price;
+  } else {
+    if (db.gems < def.price) return toast("Zu wenig Diamanten!");
+    db.gems -= def.price;
+  }
+  const uid = "p_" + Date.now();
+  db.room.placed.push({ uid, itemId, x: def.x, y: def.y, rot: 0 });
+  selectedFurnUid = uid;
+  saveDb();
+  renderHud();
+  renderContent();
+  attachRoomDrag();
+  toast(`${def.name} platziert!`);
+}
+
+function attachRoomDrag() {
+  const stage = document.getElementById("roomStage");
+  if (!stage) return;
+  stage.querySelectorAll(".furn-obj").forEach(el => {
+    const uid = el.dataset.uid;
+    let moving = false, ox = 0, oy = 0;
+    el.onpointerdown = e => {
+      selectedFurnUid = uid;
+      stage.querySelectorAll(".furn-obj").forEach(n => n.classList.toggle("selected", n.dataset.uid === uid));
+      moving = true;
+      const rect = stage.getBoundingClientRect();
+      ox = e.clientX - rect.left - el.offsetLeft;
+      oy = e.clientY - rect.top - el.offsetTop;
+      el.setPointerCapture(e.pointerId);
+    };
+    el.onpointermove = e => {
+      if (!moving) return;
+      const rect = stage.getBoundingClientRect();
+      const nx = Math.max(6, Math.min(rect.width - el.offsetWidth - 6, e.clientX - rect.left - ox));
+      const ny = Math.max(12, Math.min(rect.height - el.offsetHeight - 6, e.clientY - rect.top - oy));
+      el.style.left = nx + "px";
+      el.style.top = ny + "px";
+      const obj = db.room.placed.find(p => p.uid === uid);
+      if (obj) { obj.x = Math.round(nx); obj.y = Math.round(ny); }
+    };
+    el.onpointerup = () => { if (moving) { moving = false; saveDb(); } };
+  });
+}
+
+function rotateSelectedFurn() {
+  const obj = db.room.placed.find(p => p.uid === selectedFurnUid);
+  if (!obj) return toast("Wähle zuerst ein Möbelstück.");
+  obj.rot = (obj.rot + 45) % 360;
+  saveDb();
+  renderContent();
+  attachRoomDrag();
+}
+
+function removeSelectedFurn() {
+  if (!selectedFurnUid) return toast("Wähle zuerst ein Möbelstück.");
+  db.room.placed = db.room.placed.filter(p => p.uid !== selectedFurnUid);
+  selectedFurnUid = null;
+  saveDb();
+  renderContent();
+  attachRoomDrag();
+}
+
+function sendSimReply(idx) {
+  const replies = ["Klingt super! Bis gleich ✨", "Bin dabei!", "Zeig mal deinen neuen Look!"];
+  db.friends[idx].msg = replies[idx % replies.length];
+  saveDb();
+  renderContent();
+  toast("Nachricht gesendet");
+}
+
+function answerQuiz(correct) {
+  quizIndex += 1;
+  if (correct) { addXpCoins(90, 2, 30); toast("Richtig! +90 Münzen, +2 💎, +30 XP"); }
+  else { toast("Knapp daneben – nächste Frage!"); renderContent(); }
+}
+
+function resetSave() {
+  localStorage.removeItem(KEY);
+  db = structuredClone(DEFAULT_DATA);
+  saveDb();
+  renderAll();
+  toast("Spielstand zurückgesetzt");
+}
+
+function renderNav() {
+  const navItems = [
+    ["home", "🏠", "Home"],
+    ["avatar", "🧑🏽‍🎤", "Avatar"],
+    ["shop", "🛍️", "Shop"],
+    ["wardrobe", "👗", "Schrank"],
+    ["room", "🛋️", "Zimmer"]
+  ];
+  document.getElementById("bottomNav").innerHTML = navItems.map(([id, ico, lbl]) =>
+    `<button class="nav-tab ${db.screen===id?"active":""}" onclick="go('${id}')"><span>${ico}</span><span>${lbl}</span></button>`
+  ).join("");
+}
+
+function renderAll() { renderHud(); renderContent(); renderNav(); }
+renderAll();
+</script>
+</body>
+</html>
